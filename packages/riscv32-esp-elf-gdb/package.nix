@@ -101,6 +101,10 @@ in
                 --set XTENSA_GNU_CONFIG ${xtensa-dynconfig}/lib/xtensa_${chip}.so
             '')
             xtensaChips}
+        ''
+        # ESP-IDF's tools.json checks the version with <target>-gdb-no-python.
+        + ''
+          ln -s ${target}-gdb $out/bin/${target}-gdb-no-python
         '';
 
       passthru = {
@@ -110,11 +114,13 @@ in
             ${target}-gdb --version | grep -F "GNU gdb (esp-gdb) ${finalAttrs.version}"
             ${target}-gdb --batch -ex 'show version' | grep -F "esp-gdb"
             ${target}-gdb --batch -ex 'python print("python ok")' | grep -F "python ok"
+            ${target}-gdb-no-python --version | grep -F "GNU gdb (esp-gdb) ${finalAttrs.version}"
           ''
           # Registers that only exist in each chip's core configuration.
           + lib.optionalString isXtensa ''
             regs() { "$@" --batch -ex 'maint print registers' | awk '{print $1}'; }
             regs ${target}-gdb | grep -x expstate >/dev/null
+            regs ${target}-gdb-no-python | grep -x expstate >/dev/null
             regs xtensa-esp32-elf-gdb | grep -x expstate >/dev/null
             regs xtensa-esp32s2-elf-gdb | grep -x gpio_out >/dev/null
             regs xtensa-esp32s3-elf-gdb | grep -x q0 >/dev/null
