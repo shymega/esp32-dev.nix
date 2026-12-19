@@ -15,7 +15,10 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "espressif";
     repo = "crosstool-ng";
     tag = finalAttrs.version;
-    hash = "sha256-JMFkhZGVoeZdSryFFYzzM3p+13nRhP0PQrG3ZPF0Nmo=";
+    # The xtensa-esp-elf sample needs the xtensa-overlays and
+    # xtensa-dynconfig submodules.
+    fetchSubmodules = true;
+    hash = "sha256-Q9XMsbWOfZprDJC/ViVBSoCNxy2cZkOcgjRwolTAhtM=";
   };
 
   nativeBuildInputs = with pkgs; [
@@ -25,6 +28,8 @@ stdenv.mkDerivation (finalAttrs: {
     curl
     gcc
     git
+    meson
+    ninja
     python3
   ];
 
@@ -58,6 +63,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   installPhase = ''
     make install
+    cp -r overlays xtensa-dynconfig $out/share/crosstool-ng/
   '';
 
   passthru.updateScript = nix-update-script {};
