@@ -39,5 +39,8 @@ in
       homepage = "https://github.com/espressif/xtensa-dynconfig";
       license = lib.licenses.gpl3Plus;
       platforms = lib.platforms.linux;
+      # xtensa-esp-elf installs the same lib/xtensa_<chip>.so files, built
+      # from the same sources; let it win when both are in one profile.
+      priority = 10;
     };
   })
