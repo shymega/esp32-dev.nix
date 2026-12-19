@@ -10,7 +10,7 @@
     ];
   };
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs?ref=release-25.05";
+    nixpkgs.url = "github:nixos/nixpkgs?ref=nixpkgs-unstable";
     blueprint = {
       url = "github:numtide/blueprint";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -26,6 +26,6 @@
       systems = ["x86_64-linux"];
       nixpkgs.overlays = [inputs.fenix.overlays.default];
       # esptool (for esp-idf) needs ecdsa, flagged for CVE-2024-23342 (signing timing side channel, no upstream fix).
-      nixpkgs.config.permittedInsecurePackages = ["python3.12-ecdsa-0.19.1"];
+      nixpkgs.config.permittedInsecurePackages = ["python3.14-ecdsa-0.19.2"];
     };
 }
