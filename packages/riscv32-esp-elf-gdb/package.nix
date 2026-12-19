@@ -62,7 +62,10 @@ in
         zstd
       ];
 
-      # Based on build_esp_gdb.sh at the release tag.
+      # Based on build_esp_gdb.sh at the release tag. gdbserver is left out:
+      # it runs on a Linux target, and these are bare-metal targets debugged
+      # through OpenOCD (configure reports no gdbserver support for them, and
+      # Espressif's releases ship none).
       configureFlags = [
         "--target=${target}"
         "--disable-werror"
