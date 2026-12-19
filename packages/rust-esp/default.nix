@@ -1,8 +1,1 @@
-{
-  pkgs,
-  perSystem,
-  ...
-}:
-pkgs.callPackage ./package.nix {
-  inherit (perSystem.self) esp-clang;
-}
+{pkgs, ...}: pkgs.callPackage ./package.nix {}

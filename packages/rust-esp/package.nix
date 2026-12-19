@@ -3,29 +3,53 @@
   stdenv,
   fetchFromGitHub,
   rustPlatform,
-  rustPackages_1_99,
+  rustPackages_1_100,
+  llvmPackages_23,
   wrapRustcWith,
-  esp-clang,
   symlinkJoin,
   makeWrapper,
   runCommandCC,
 }: let
   # esp-rs' fork of rustc, from the branch rust-build's v${version} release is
-  # built from. Its LLVM submodule pins Espressif's esp-22.1.4_20260825 plus
-  # two fixes that don't affect rustc on Linux (an lld Xtensa relocation fix
-  # and an MSVC build fix); we build against `esp-clang` at that tag instead.
-  # The fork has no tags, so there is no updateScript.
-  version = "1.99.0.0";
+  # built from. The fork has no tags, so there is no updateScript.
+  version = "1.100.0.0";
 
   # The fork is built by overriding nixpkgs' rustc of the same minor version.
-  inherit (rustPackages_1_99) cargo;
+  inherit (rustPackages_1_100) cargo;
 
   src = fetchFromGitHub {
     owner = "esp-rs";
     repo = "rust";
-    rev = "4e103d068fa7229264752a009230d09b570ffa6d"; # esp-1.99.0.0
-    hash = "sha256-YCH9PN8m9YijuZ7iFmDLPVRSrqC9tfK+GOA/3+1x87Q=";
+    rev = "860c29730837cf4d09ed05567438603730388d2a"; # esp-1.100.0.0
+    hash = "sha256-xko6755dA9aK4Bz1CTNutbkpmpsTgaZAdiGYuG8tZRg=";
   };
+
+  # The LLVM the fork's src/llvm-project submodule pins: esp-rs' LLVM fork,
+  # Espressif's release/esp_23.x (at 4ba00cd4) plus three Xtensa/RISC-V
+  # fixes. It is not on any Espressif branch or tag. Built like `esp-clang`,
+  # from nixpkgs' LLVM 23 package set; Xtensa is an experimental target.
+  llvmSrc = fetchFromGitHub {
+    owner = "MabezDev";
+    repo = "llvm-project";
+    rev = "55411b076f99b6f1f0715380373fba59c8cb0352"; # esp_23.x-4ba00cd-xtensa-r32-relocscan
+    hash = "sha256-BUtwXNrZ4FgEVewWrzIZvVLRhlinz721/hvycu32o6g=";
+  };
+  llvmPackages =
+    (llvmPackages_23.override {
+      monorepoSrc = llvmSrc;
+      version = "23.1.2";
+      devExtraCmakeFlags = [
+        (lib.cmakeFeature "LLVM_TARGETS_TO_BUILD" "X86;RISCV")
+        (lib.cmakeFeature "LLVM_EXPERIMENTAL_TARGETS_TO_BUILD" "Xtensa")
+      ];
+    }).overrideScope (final: prev: {
+      # Use this set's own tblgen rather than the stock LLVM 23 one.
+      libllvm =
+        (prev.libllvm.override {buildLlvmPackages = final;}).overrideAttrs {
+          # The upstream test suite assumes all targets are built.
+          doCheck = false;
+        };
+    });
 
   # The one submodule std needs. The others (books, cargo, ...) are not
   # needed for the tools built here.
@@ -44,16 +68,16 @@
       inherit src cargoRoot hash;
     };
   vendorDirs = {
-    root = vendor "root" "." "sha256-CUlDnO5djV+OaZ0KpVq7QuVCQy7J1hzKwcvkqN5igIE=";
-    library = vendor "library" "library" "sha256-kUUC6D6xrFap7+gn+lq1i3lBawfzbnUmDfB5QIvLnYA=";
-    bootstrap = vendor "bootstrap" "src/bootstrap" "sha256-EDxt567ouI0nqggckQh1DYCYQBmEa7wAcZlkmtjLqW0=";
-    rust-analyzer = vendor "rust-analyzer" "src/tools/rust-analyzer" "sha256-U8HcamMmIzC9yUWeY8HUvRwz50lLlwlICgPvSwS3M6g=";
+    root = vendor "root" "." "sha256-fEjuvjY7X4uv++uSELkhgrqhDYMtmjD1w2FeWsleFwg=";
+    library = vendor "library" "library" "sha256-+yW8pTLr0EY6OFn34btYVDZ2L7YeRFfE1lAOum68cbs=";
+    bootstrap = vendor "bootstrap" "src/bootstrap" "sha256-NoovHdDX71rXbL61fU6ZvCVfH5N2Skj4ddms4ZjoUMs=";
+    rust-analyzer = vendor "rust-analyzer" "src/tools/rust-analyzer" "sha256-9f66oV3CyRS7y43JoLc+bf2D6P/EHKKpdpWQrgJ4TyI=";
   };
 
-  llvmShared = esp-clang.llvmPackages.libllvm;
+  llvmShared = llvmPackages.libllvm;
 
   rustc-unwrapped = assert lib.versions.majorMinor version == lib.versions.majorMinor cargo.version;
-    (rustPackages_1_99.rustc-unwrapped.override {
+    (rustPackages_1_100.rustc-unwrapped.override {
       llvmShared = llvmShared;
       llvmSharedForBuild = llvmShared;
       llvmSharedForHost = llvmShared;
@@ -66,7 +90,7 @@
         cp -r --no-preserve=mode ${backtrace}/. $sourceRoot/library/backtrace
         # compiler-rt for compiler_builtins and the profiler, libunwind for rust-src
         mkdir -p $sourceRoot/src/llvm-project
-        cp -r --no-preserve=mode ${esp-clang.src}/{compiler-rt,libunwind} $sourceRoot/src/llvm-project/
+        cp -r --no-preserve=mode ${llvmSrc}/{compiler-rt,libunwind} $sourceRoot/src/llvm-project/
 
         mkdir $sourceRoot/vendor
         for dir in ${lib.concatStringsSep " " (lib.attrValues vendorDirs)}; do
@@ -172,7 +196,7 @@
 
     passthru = {
       inherit rustc-unwrapped vendorDirs;
-      inherit (esp-clang) llvmPackages;
+      llvm = llvmShared;
 
       # Build core and alloc for each Xtensa target with -Zbuild-std, offline,
       # in a crate that also depends on cfg-if from its own vendored source:
