@@ -25,5 +25,7 @@
       inherit inputs;
       systems = ["x86_64-linux"];
       nixpkgs.overlays = [inputs.fenix.overlays.default];
+      # esptool (for esp-idf) needs ecdsa, flagged for CVE-2024-23342 (signing timing side channel, no upstream fix).
+      nixpkgs.config.permittedInsecurePackages = ["python3.12-ecdsa-0.19.1"];
     };
 }
