@@ -12,12 +12,8 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=release-25.05";
     unstable.url = "github:nixos/nixpkgs?ref=nixpkgs-unstable";
-    snowfall-lib = {
-      url = "github:snowfallorg/lib";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    snowfall-drift = {
-      url = "github:snowfallorg/drift";
+    blueprint = {
+      url = "github:numtide/blueprint";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     flake-utils.url = "github:numtide/flake-utils";
@@ -27,22 +23,10 @@
     };
     crane.url = "github:ipetkov/crane";
   };
-  outputs = inputs: let
-    supportedSystems = [
-      "x86_64-linux"
-    ];
-  in
-    inputs.snowfall-lib.mkFlake {
-      inherit inputs supportedSystems;
-      src = ./.;
-
-      overlays = with inputs; [
-        snowfall-drift.overlays.default
-        fenix.overlays.default
-      ];
-
-      outputs-builder = channels: {
-        formatter = channels.nixpkgs.alejandra;
-      };
+  outputs = inputs:
+    inputs.blueprint {
+      inherit inputs;
+      systems = ["x86_64-linux"];
+      nixpkgs.overlays = [inputs.fenix.overlays.default];
     };
 }
