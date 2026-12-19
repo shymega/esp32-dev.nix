@@ -1,0 +1,73 @@
+name: "Update Flake inputs"
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    outputs:
+      inputs: ${{ steps.list.outputs.inputs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "inputs=$(jq -c '.nodes.root.inputs | keys' flake.lock)" >> "$GITHUB_OUTPUT"
+  update:
+    needs: inputs
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        input: ${{ fromJSON(needs.inputs.outputs.inputs) }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: cachix/cachix-action@v15
+        with:
+          name: esp32-dev-nix
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+      - id: update
+        run: |
+          nix flake update ${{ matrix.input }}
+          if git diff --quiet flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - id: build
+        if: steps.update.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          nix flake check --all-systems
+          nix eval --json .#packages.x86_64-linux --apply builtins.attrNames \
+            | jq -r '.[] | ".#packages.x86_64-linux.\(.)"' \
+            | xargs nix build -L --no-link
+      - id: pr
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN }}
+          branch: flake-update/${{ matrix.input }}
+          delete-branch: true
+          commit-message: "chore(flake): Update `${{ matrix.input }}` input"
+          title: "chore(flake): Update `${{ matrix.input }}` input"
+          body: |
+            Automated update of the `${{ matrix.input }}` Flake input.
+
+            Full rebuild of all packages: **${{ steps.build.outcome }}**
+          labels: dependencies
+      - if: steps.pr.outputs.pull-request-number && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr review --approve ${{ steps.pr.outputs.pull-request-number }} --body "Full rebuild of all packages passed."
+      - if: steps.build.outcome == 'failure'
+        run: |
+          echo "::error::Rebuild failed after updating ${{ matrix.input }}"
+          exit 1
