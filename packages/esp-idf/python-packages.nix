@@ -32,6 +32,30 @@
       meta = {inherit homepage license;};
     };
 in {
+  # esptool 4.x needs bitstring <5, and nixpkgs ships 5.x. 4.3.1 is within
+  # ESP-IDF's constraints and, unlike 4.4.0, does not need tibs <0.6.
+  bitstring = self.buildPythonPackage rec {
+    pname = "bitstring";
+    version = "4.3.1";
+    pyproject = true;
+
+    src = self.fetchPypi {
+      inherit pname version;
+      hash = "sha256-oIvAnThXIW1MD0EqFhEFbxzCtk/SVPseigr7p8+hqVo=";
+    };
+
+    build-system = [self.setuptools];
+    dependencies = [self.bitarray];
+
+    doCheck = false;
+    pythonImportsCheck = ["bitstring"];
+
+    meta = {
+      homepage = "https://github.com/scott-griffiths/bitstring";
+      license = lib.licenses.mit;
+    };
+  };
+
   esp-pylib = espPythonPackage {
     pname = "esp-pylib";
     version = "1.2.1";

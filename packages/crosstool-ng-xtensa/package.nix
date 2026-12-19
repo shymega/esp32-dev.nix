@@ -29,7 +29,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = with pkgs; [
-    aria
+    aria2
     bison
     cvs
     file
