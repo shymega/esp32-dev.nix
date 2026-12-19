@@ -45,6 +45,8 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   configurePhase = ''
+    substituteInPlace configure.ac \
+      --replace-fail "m4_esyscmd_s([maintainer/git-version-gen .tarball-version])" "${finalAttrs.version}"
     patchShebangs bootstrap
     ./bootstrap
     ./configure --disable-static --prefix=$out
