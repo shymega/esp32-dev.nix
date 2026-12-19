@@ -32,14 +32,6 @@
       meta = {inherit homepage license;};
     };
 in {
-  # esptool requires ecdsa, which nixpkgs 25.05 marks insecure for
-  # CVE-2024-23342 (a timing side channel when signing, which upstream will
-  # not fix). nixpkgs' own esptool fails to evaluate because of it. Allow it
-  # in this Python set only; it is used by espsecure for signing images.
-  ecdsa = super.ecdsa.overridePythonAttrs (old: {
-    meta = old.meta // {knownVulnerabilities = [];};
-  });
-
   esp-pylib = espPythonPackage {
     pname = "esp-pylib";
     version = "1.2.1";
