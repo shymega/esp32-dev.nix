@@ -45,8 +45,11 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   configurePhase = ''
+    substituteInPlace configure.ac \
+      --replace-fail "m4_esyscmd_s([maintainer/git-version-gen .tarball-version])" "${finalAttrs.version}"
+    patchShebangs bootstrap
     ./bootstrap
-    ./configure --disable-static --enable-local --prefix=/usr
+    ./configure --disable-static --prefix=$out
   '';
 
   buildPhase = ''
@@ -54,7 +57,7 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   installPhase = ''
-    make DESTDIR=$out install
+    make install
   '';
 
   passthru.updateScript = nix-update-script {};
